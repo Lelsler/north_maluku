@@ -12,22 +12,20 @@
 #   step 3 - add the unit conversion (grams per recorded unit, from
 #            food_composition_units.xlsx) and write blok41_fct_joined.csv,
 #            the record-level table every later analysis starts from
-#            (build_exploratory_analysis.R computes intake per person,
-#            district tables and nutrient adequacy from it)
 #
 # Run order: 1_build_indonesia_fct_aquatic.R and 1_build_indonesia_fct_nonaquatic.R
 # (either first), then 2_build_indonesia_fct_complete.R, then
-# 3_build_susenas_consumption.R. The leading number is the step.
+# 3_build_blok41_fct_joined.R. The leading number is the step.
 #
 # Name: Farid Annam
 # Affiliation: Harvard T.H. Chan School of Public Health
 # For: north_maluku
-# Date updated: 9/29/2026
+# Date updated: 12/8/2026
 ###################################################################################################################
 # Inputs:
-#   ~/Desktop/susenas_data/blok41_51_94.dbf
-#   2_process/food_composition_units.xlsx
-#   2_process/indonesia_fct_complete.csv
+#   1_input/1_susenas/blok41_51_94.dbf
+#   2_process/2_data/food_composition_units.xlsx
+#   2_process/2_data/indonesia_fct_complete.csv
 #
 # Conventions used throughout:
 #   - category subtotal rows (subgroup_code == 0) are removed in step 1,
@@ -40,8 +38,9 @@ library(dplyr)
 library(readxl)
 library(foreign)
 
-susenas_dir  <- "~/Desktop/susenas_data"                       # raw DBF
-dir_2process <- "~/Desktop/indonesia_fct/datasets/2_process"   # everything else
+root        <- "~/Desktop/north_maluku"
+susenas_dir <- file.path(root, "1_input/1_susenas")   # the raw DBF
+data_dir    <- file.path(root, "2_process/2_data")    # the complete table, the units workbook, the output
 
 #### step 1: read the blok41_51_94.dbf, rename the columns, remove subtotals ####
 
@@ -106,7 +105,7 @@ stopifnot(nrow(blok41_fct_joined) == 146636)
 # are per 100 g edible portion; every food item carries a bdd_pct and a
 # dha_epa_g_100g.
 
-fct <- read_csv(file.path(dir_2process, "indonesia_fct_complete.csv"),
+fct <- read_csv(file.path(data_dir, "indonesia_fct_complete.csv"),
                 show_col_types = FALSE) %>%
   select(susenas_code, susenas_item, food_group, energy_kcal_100g:bdd_pct)
 stopifnot(nrow(fct) == 182, !any(duplicated(fct$susenas_code)),
@@ -158,7 +157,7 @@ cat("step 2: blok 41 joined to the FCT,",
 # Cooking oil (items 121, 122) is recorded in the workbook as 920 gram
 # per litre (density 0.92 g/ml), and item 124 as the group mean 746.67 g,
 # so no density factor is needed here
-susenas_units <- read_xlsx(file.path(dir_2process, "food_composition_units.xlsx")) %>%
+susenas_units <- read_xlsx(file.path(data_dir, "food_composition_units.xlsx")) %>%
   mutate(
     unit = tolower(trimws(unit)),
     grams_per_unit = value * case_when(
@@ -186,7 +185,7 @@ no_unit_items <- blok41_fct_joined %>%
 if (length(no_unit_items)) stop("items without a unit: ", paste(no_unit_items, collapse = ", "))
 
 write_csv(blok41_fct_joined,
-          file.path(dir_2process, "blok41_fct_joined.csv"), na = "")
+          file.path(data_dir, "blok41_fct_joined.csv"), na = "")
 cat("step 3: blok41_fct_joined.csv written,",
     nrow(blok41_fct_joined), "rows x", ncol(blok41_fct_joined), "columns",
     "(id + blok 41 + FCT + grams per unit)\n")

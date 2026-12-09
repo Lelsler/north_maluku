@@ -6,16 +6,15 @@
 #   2. fill from fct_nutrients_filled.xlsx, sheet Nutrient Fill: one row per
 #      cell whose value does not come from the component tables (recipes,
 #      borrowed values, zero rules), placed into the stacked table
-# It leaves one object in the environment: fct_complete, the table written
-# to disk.
+# It leaves one object in the environment: fct_complete.
 # Run order: 1_build_indonesia_fct_aquatic.R and 1_build_indonesia_fct_nonaquatic.R
 # (either first), then 2_build_indonesia_fct_complete.R, then
-# 3_build_susenas_consumption.R. The leading number is the step.
+# 3_build_blok41_fct_joined.R. The leading number is the step.
 #
 # Name: Farid Annam
 # Affiliation: Harvard T.H. Chan School of Public Health
 # For: north_maluku
-# Date updated: 9/29/2026
+# Date updated: 12/8/2026
 ###################################################################################################################
 # Method:
 #  - The stack performs NO arithmetic: 146 non-aquatic + 36 aquatic rows = 182,
@@ -44,8 +43,8 @@
 #    bdd_pct included.
 #  - Validation: every cell the workbook did not touch must equal its origin
 #    cell; every cell it touched must equal the workbook value; and the 21
-#    nutrient columns must equal sheet Final Values of the workbook cell for
-#    cell. The script stops on the first failure.
+#    nutrient columns of every row must equal sheet Final Values of the
+#    workbook cell for cell. The script stops on the first failure.
 # If it stops, the intermediate objects stay in the environment for inspection.
 
 # clear workspace
@@ -56,9 +55,11 @@ graphics.off()
 library(tidyverse)
 library(readxl)
 
-# directories: the inputs and the outputs all live in 2_process
-in_dir  <- '~/Desktop/indonesia_fct/datasets/2_process'
-out_dir <- '~/Desktop/indonesia_fct/datasets/2_process'
+# directories: the two component tables and the outputs live in 2_process/2_data, the fill workbook in 1_input/3_fct
+root     <- '~/Desktop/north_maluku'
+in_dir   <- file.path(root, '2_process/2_data')
+fill_dir <- file.path(root, '1_input/3_fct')
+out_dir  <- in_dir
 
 # column layout of the complete table
 meta_cols <- c('coicop_code', 'susenas_code', 'susenas_item', 'food_group',
@@ -100,7 +101,7 @@ cat('Stacked: 146 non-aquatic + 36 aquatic =', nrow(origin), 'x', ncol(origin), 
 ###################################################################################################################
 ## 2. Fill from fct_nutrients_filled.xlsx, sheet Nutrient Fill
 
-fill <- read_excel(file.path(in_dir, 'fct_nutrients_filled.xlsx'),
+fill <- read_excel(file.path(fill_dir, 'fct_nutrients_filled.xlsx'),
                    sheet = 'Nutrient Fill') %>%
   select(susenas_code, susenas_item, nutrient, value, method, cause,
          source_table, source_id, status) %>%
@@ -144,7 +145,7 @@ cat('Filled:', nrow(fill), 'cells (', sum(fill$replaces), 'replaced,',
 # the databases behind an item: the ingredient sources of its recipe (sheet
 # Recipes: tkpi, usda, afcd) and the source tables of its borrowed cells
 # (sheet Nutrient Fill); zero rules carry no database and are skipped
-recipes <- read_excel(file.path(in_dir, 'fct_nutrients_filled.xlsx'), sheet = 'Recipes') %>%
+recipes <- read_excel(file.path(fill_dir, 'fct_nutrients_filled.xlsx'), sheet = 'Recipes') %>%
   filter(source != 'calculated')
 source_word <- function(s) case_when(str_detect(s, '^TKPI')     ~ 'tkpi',
                                      str_detect(s, 'USDA')      ~ 'usda',
@@ -214,7 +215,7 @@ stopifnot(identical(fct_complete$source[keep], origin$source[keep]),
 
 # b. the 21 nutrient columns equal sheet Final Values of the workbook, the
 #    expected outcome of the fill, cell for cell
-final_values <- read_excel(file.path(in_dir, 'fct_nutrients_filled.xlsx'),
+final_values <- read_excel(file.path(fill_dir, 'fct_nutrients_filled.xlsx'),
                            sheet = 'Final Values')
 stopifnot(nrow(final_values) == 182,
           all(final_values$susenas_code == fct_complete$susenas_code),
@@ -227,7 +228,7 @@ for (cn in nutr_cols) {
                      paste(fct_complete$susenas_code[!ok], collapse = ', '))
 }
 cat('Validation passed: untouched cells match their origin table, filled cells',
-    'match the workbook, and all', length(nutr_cols), 'nutrient columns and the',
-    'source labels equal sheet Final Values.\n')
+    'match the workbook, and all', length(nutr_cols), 'nutrient columns of all',
+    nrow(fct_complete), 'rows and the source labels equal sheet Final Values.\n')
 
 rm(list = setdiff(ls(), 'fct_complete'))

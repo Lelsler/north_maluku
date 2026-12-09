@@ -1,16 +1,15 @@
 # This step builds the non-aquatic Indonesia food composition table
 # (indonesia_fct_nonaquatic_food.csv) from the original source tables
 # (TKPI 2020, ASEAN FCD 2014) and the SUSENAS linking files.
-# It leaves one object in the environment: fct_nonaquatic, the table
-# written to disk.
+# It leaves one object in the environment: fct_nonaquatic.
 # Run order: 1_build_indonesia_fct_aquatic.R and 1_build_indonesia_fct_nonaquatic.R
 # (either first), then 2_build_indonesia_fct_complete.R, then
-# 3_build_susenas_consumption.R. The leading number is the step.
+# 3_build_blok41_fct_joined.R. The leading number is the step.
 #
 # Name: Farid Annam
 # Affiliation: Harvard T.H. Chan School of Public Health
 # For: north_maluku
-# Date updated: 9/29/2026
+# Date updated: 12/8/2026
 ###################################################################################################################
 # Method:
 #  - Each SUSENAS item takes the plain mean across its code pool; missing
@@ -50,8 +49,10 @@ graphics.off()
 library(tidyverse)
 
 # directories
-src_dir  <- '~/Desktop/indonesia_fct/datasets/1_master/clean'   # source tables
-proc_dir <- '~/Desktop/indonesia_fct/datasets/2_process'        # linking files, output
+root     <- '~/Desktop/north_maluku'
+src_dir  <- file.path(root, '1_input/3_fct/2_clean')   # the source tables TKPI 2020 and ASEAN FCD 2014
+link_dir <- file.path(root, '1_input/3_fct')           # the linking files
+out_dir  <- file.path(root, '2_process/2_data')        # the output
 
 # output columns: six identifiers, then the fish book's 21 nutrient columns
 # in the fish book's order, named nutrient_unit_100g (bdd, the edible portion
@@ -148,7 +149,7 @@ parse_asean <- function(txt) {
   out
 }
 
-lk_as <- read_csv(file.path(proc_dir, 'linking_susenas_asean.csv'),
+lk_as <- read_csv(file.path(link_dir, 'linking_susenas_asean.csv'),
                   col_types = cols(.default = col_character()), progress = FALSE)
 ase <- asean_raw %>% filter(food_id %in% lk_as$asean_code)
 stopifnot(nrow(ase) == nrow(lk_as))               # every code found once
@@ -169,7 +170,7 @@ cat('ASEAN:', nrow(ase_std), 'rows parsed, values per 100 g as stored\n')
 ###################################################################################################################
 ## 3. Assemble the item table
 
-lk_tk <- read_csv(file.path(proc_dir, 'linking_susenas_tkpi.csv'),
+lk_tk <- read_csv(file.path(link_dir, 'linking_susenas_tkpi.csv'),
                   col_types = cols(.default = col_character()), progress = FALSE)
 
 # every pooled TKPI code must exist in the TKPI table
@@ -285,8 +286,8 @@ stopifnot(all(is.na(fct_nonaquatic[is_header, nutr_cols])),
           all(!is.na(fct_nonaquatic$bdd_pct[is_sourced])),
           all(fct_nonaquatic$dha_epa_g_100g[is_sourced] == dha_epa_nonaquatic))
 
-stopifnot(dir.exists(proc_dir))
-write_csv(fct_nonaquatic, file.path(proc_dir, 'indonesia_fct_nonaquatic_food.csv'), na = '')
+stopifnot(dir.exists(out_dir))
+write_csv(fct_nonaquatic, file.path(out_dir, 'indonesia_fct_nonaquatic_food.csv'), na = '')
 cat('Wrote indonesia_fct_nonaquatic_food.csv  (', nrow(fct_nonaquatic), ' x ', ncol(fct_nonaquatic), ')\n', sep = '')
 print(table(fct_nonaquatic$source))
 
